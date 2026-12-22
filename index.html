@@ -90,6 +90,11 @@ summary{cursor:pointer;margin-bottom:12px}
 
 .strip{max-width:1120px;margin:auto;display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:5px 18px 0;font-size:.82rem;font-variant-numeric:tabular-nums}
 .strip button{font:inherit;cursor:pointer;background:none;border:1px solid var(--gold);color:var(--gold);border-radius:99px;padding:1px 14px}.strip button:disabled{opacity:.6}
+
+.ledger .index h3{font-size:2.6rem;line-height:1.1;font-weight:700}
+.ledger .index button{display:flex;align-items:center;gap:8px;line-height:1.3;padding:6px}
+.ledger .index button img{width:64px;height:48px;object-fit:cover;flex:none;border:2px solid #fff;box-shadow:0 1px 4px #0005;background:#eee}
+@media(max-width:700px){.ledger .index h3{font-size:1.9rem;text-align:center}.ledger .index button{flex-direction:column;gap:3px;text-align:center}.ledger .index button img{width:100%;height:60px}}
 </style></head><body>
 <header><div class="bar"><a class="brand" href="#home"><img src="" alt=""><span>Sree Vinayaka Venkateswara Swamy Temple</span></a><a id="adm" href="#admin">Admin</a><button id="menu" aria-expanded="false">Menu</button><nav></nav></div></header>
 <div class="garland"></div>
@@ -2569,7 +2574,7 @@ home:()=>`<div class="hero"><div><div><p class="kn">${esc(S.kn)}</p><h1>${esc(S.
 <section><h2>Visit the temple pages</h2><div class="grid">${["about","committee","seva","epaper"].map(k=>`<a class="tile" href="#${k}"><h3>${pages()[k]}</h3></a>`).join("")}</div></section>
 ${wpNews()}<section><h2>Watch</h2>${vids(rows("video").slice(0,3))}</section><section><h2>Festival moments</h2>${figs(rows("photo").slice(0,4))}</section>`,
 about:()=>head("About the temple")+`<section class="prose"><h2>${esc(S.aboutTitle)}</h2>${paras(S.about)}</section>${wpAbout()}`,
-ekadashi:()=>head("Vaikunta Ekadashi","ವೈಕುಂಠ ಏಕಾದಶಿ")+`<section class="prose">${paras(S.ekadashi)}</section><section>${figs(rows("photo").filter(p=>/vaikunt/i.test(p.c)))}</section>`,
+ekadashi:()=>head("Vaikunta Ekadashi","ವೈಕುಂಠ ಏಕಾದಶಿ")+`<section class="prose">${paras(S.ekadashi)}</section><section>${ledger("ekadashi")}</section>`,
 committee:()=>head("Temple Committee","ದೇವಸ್ಥಾನ ಸಮಿತಿ")+`<section><div class="grid">${rows("committee").map(m=>`<div class="tile"><h3>${esc(m.role)}</h3><p>${esc(m.name||"Name to be added")}</p>${m.phone?`<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`:""}</div>`).join("")}</div></section>`,
 seva:()=>head("Seva Members","ಸೇವಾ ಸದಸ್ಯರು")+`<section><div class="scroll"><table><tr><th>Name</th><th>Seva</th><th>Since</th></tr>${rows("seva").map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.seva)}</td><td>${esc(m.since)}</td></tr>`).join("")||`<tr><td colspan="3">The seva members list will be published here.</td></tr>`}</table></div></section>`,
 epaper:()=>head("Epaper Archives","ಪತ್ರಿಕಾ ವರದಿಗಳು")+`<section>${chips(uniq(rows("paper"),"y").sort().reverse())}${figs(by(rows("paper"),"y"),"papers")}</section>`,
@@ -2799,7 +2804,14 @@ async function loadStaff(){
 const openTab=async t=>{tab=t;result=null;find="";editUser=null;openApp=null;editing=null;preview=null;render();try{await loadStaff()}catch(e){say(e.message)}render()};
 async function openOne(id){const [r]=await sql([["SELECT id,status,data FROM applications WHERE id=?",[id]]]);openApp={id,status:r[0].status,d:JSON.parse(r[0].data)};render();scrollTo(0,0)}
 /* issued e-cards: search by name or mobile number, open, download */
-let issued=[],find="";
+let issued=[],find="",shown="";
+/* send an issued card round again: Admin checks and signs, then Chief Archakar. The old card stays until the new one is issued. */
+async function reverify(id){
+ if(!confirm("Check this member again? Admin and Chief Archakar both sign again, then a new e-card with the same ID replaces the old one."))return;
+ try{const [r]=await sql([["SELECT data FROM applications WHERE id=? AND status='approved'",[id]]]);if(!r.length)return say("This application has changed. Open it again.");
+  const d=JSON.parse(r[0].data);await sql([["UPDATE applications SET status='pending',data=? WHERE id=? AND status='approved'",[JSON.stringify({...d,adm:null,arch:null}),id]]]);
+  tab="apps";afil="pending";result=null;await loadStaff();await openOne(id);say(role=="admin"?"Check the photo and ID, then sign.":"Sent to Admin to check first.")}catch(e){say(e.message)}
+}
 function foundRows(){
  const q=find.trim().toLowerCase(),digits=q.replace(/\D/g,"");
  const l=issued.filter(a=>!q||[a.name,a.no].some(v=>String(v||"").toLowerCase().includes(q))||(digits.length>=3&&/^[\d\s+-]+$/.test(q)&&String(a.phone||"").includes(digits.slice(-10))));
@@ -2807,21 +2819,22 @@ function foundRows(){
 }
 const cardBlock=m=>`<div class="docs card-view"><canvas id="ecard" width="1020" height="1400"></canvas><p class="dlrow">Download as <label><input type="radio" name="ecfmt" value="pdf" checked> PDF</label><label><input type="radio" name="ecfmt" value="jpg"> JPEG</label></p><p><button class="btn" data-dl="ecard">Download e-card</button> <button class="btn" data-vcf>Add ${esc(m.name)} to contacts</button> <button class="btn" data-bigqr>Show large QR</button></p><p class="vcfnote" hidden></p></div>`;
 function ecardsView(){
- if(result)return `<p><button class="btn" data-act="closecard">Back to search</button></p>${cardBlock(result)}`;
+ if(result)return `<p><button class="btn" data-act="closecard">Back to search</button> <button class="btn" data-act="reverifycard">Re-verify and regenerate</button></p>${cardBlock(result)}`;
  return `<div class="form"><label>Search by name or mobile number<input id="find" type="search" autocomplete="off" value="${esc(find)}"></label></div><div class="scroll"><table id="found">${foundRows()}</table></div>`;
 }
 app.addEventListener("input",e=>{if(e.target.id=="find"){find=e.target.value;$("#found").innerHTML=foundRows()}});
 async function showCard(id){
  const a=issued.find(x=>x.id==id);
- try{const m=await cardGet(a.id,a.phone);if(!m||m.status!="approved")return say("That e-card is not available.");result=m;render();scrollTo(0,0)}catch(e){say("Could not open the e-card. "+e.message)}
+ try{const m=await cardGet(a.id,a.phone);if(!m||m.status!="approved")return say("That e-card is not available.");result=m;shown=a.id;render();scrollTo(0,0)}catch(e){say("Could not open the e-card. "+e.message)}
 }
 function appsView(){
  if(openApp){const {d,status}=openApp,open_=["pending","verified","signed"].includes(status),sign=role=="admin"?open_&&!d.adm:may("sign")&&status=="verified"&&!!d.adm,reject=open_&&(role=="admin"||status=="verified");
   return `<p><button class="btn" data-act="back">Back to list</button></p><h2>${esc(d.name)}</h2><p><b>${STATUS[status]}</b></p><p>Mobile ${esc(d.phone)}<br>${esc(d.address)}<br>${esc(d.seva)}<br>Reference ${openApp.id}</p>
   <div class="grid"><figure><img src="${url(d.photo)}" alt="Applicant photo"><figcaption>Photo</figcaption></figure>${d.idImg?`<figure><button data-full="${url(d.idImg)}" aria-label="Enlarge ID"><img src="${url(d.idImg)}" alt="ID document"></button><figcaption>${esc(d.idType)}</figcaption></figure>`:""}</div>
   ${d.arch?`<p>${esc(d.arch.title||"Chief Archakar")} signed: ${esc(d.arch.name)}, ${d.arch.on}</p>`:""}${d.reason?`<p>Reason: ${esc(d.reason)}</p>`:""}
+  ${status=="approved"&&(role=="admin"||may("sign"))?`<p><button class="btn" data-act="reverify">Re-verify and regenerate e-card</button></p>`:""}
   ${status=="approved"&&d.phone?`<p><button class="btn" data-vcfapp>Add ${esc(d.name)} to contacts</button></p><p class="vcfnote" hidden></p>`:""}
-  ${sign?`<form class="form" data-form="sign">${role=="admin"?field("designation","Designation in temple",'required maxlength="40" value="Seva Member"'):""}<label>Sign inside the box<canvas id="pad" width="600" height="200"></canvas></label><p><button type="button" class="btn" data-act="clear">Clear signature</button></p><button class="btn">${role=="admin"?"Approve and send to Chief Archakar":"E-sign and issue e-card"}</button></form>`:""}
+  ${sign?`<form class="form" data-form="sign">${role=="admin"?field("designation","Designation in temple",'required maxlength="40" value="Seva Member"'):""}<label class="tick"><input type="checkbox" name="chkPhoto" required><span>I checked the photo: it is this member</span></label><label class="tick"><input type="checkbox" name="chkId" required><span>I checked the original ID: it matches the details</span></label><label>Sign inside the box<canvas id="pad" width="600" height="200"></canvas></label><p><button type="button" class="btn" data-act="clear">Clear signature</button></p><button class="btn">${role=="admin"?"Approve and send to Chief Archakar":"E-sign and issue e-card"}</button></form>`:""}
   ${reject?`<form class="form" data-form="reject"><label>Reason for rejection (the applicant sees this)<input name="reason" required></label><button class="btn">Reject application</button></form>`:""}
   ${role=="admin"?`<p>${status=="approved"?`<button class="btn" data-act="revoke">Withdraw membership</button> `:""}${d.idImg&&!open_?`<button class="btn" data-act="dropid">Delete ID picture</button> `:""}<button class="btn" data-act="delapp">Delete application</button></p>`:""}`}
  const l=apps.filter(a=>afil=="all"||a.status==afil);
@@ -2840,19 +2853,19 @@ async function takeNo(){
  for(;;){const [r]=await sql([["INSERT INTO settings(key,value) VALUES('seq','2') ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+1 RETURNING value"]]),no=idNo(+r[0].value-1);if(!used.has(no))return no}
 }
 async function renumber(){
- const [list]=await sql([["SELECT id,data FROM applications WHERE status='approved' ORDER BY created,id"]]);
+ const [list]=await sql([["SELECT id,data FROM applications WHERE status='approved' OR (status IN ('pending','verified') AND json_extract(data,'$.no') IS NOT NULL) ORDER BY created,id"]]);
  let n=0;
  for(const a of list){const d=JSON.parse(a.data),card=await cardGet(a.id,d.phone);if(!card)continue;const no=idNo(++n);
   await sql([await cardPut(a.id,d.phone,{...card,no}),["UPDATE applications SET data=? WHERE id=?",[JSON.stringify({...d,no}),a.id]]])}
- await sql([["UPDATE applications SET data=json_remove(data,'$.no') WHERE status<>'approved'"],put("seq",String(n+1))]);
+ await sql([["UPDATE applications SET data=json_remove(data,'$.no') WHERE status NOT IN ('approved','pending','verified')"],put("seq",String(n+1))]);
 }
 async function signApp(sig,designation){
  const {id,status,d}=openApp,me={name:who.full||who.name,sig,on:today()};
- if(role=="admin")return sql([setApp("verified",{...d,designation:designation.trim(),adm:me,arch:null},status)]);
+ if(role=="admin")return sql([setApp("verified",{...d,designation:designation.trim(),adm:{...me,docs:true},arch:null},status)]);
  const [cur]=await sql([["SELECT status FROM applications WHERE id=?",[id]]]);if(cur[0]?.status!="verified")throw Error("This application has changed. Open it again.");
- const arch={...me,title:who.title},m={status:"approved",no:await takeNo(),name:d.name,phone:d.phone,designation:d.designation,seva:d.seva,from:today(),to:today(+design().years||1),photo:d.photo,arch,adm:d.adm};
- const q=[await cardPut(id,d.phone,m),setApp("approved",{...d,arch:{name:arch.name,title:arch.title,on:arch.on},adm:{name:d.adm.name,on:d.adm.on},no:m.no,to:m.to},"verified")];
- if(d.show)q.push(["INSERT INTO items(kind,data,sort) VALUES('seva',?,?)",[JSON.stringify({name:d.name,seva:d.seva,since:String(new Date().getFullYear())}),(I.seva||[]).length]]);
+ const old=d.no?await cardGet(id,d.phone):null,arch={...me,title:who.title},m={status:"approved",docs:d.adm.docs?["Photo","Original ID"]:[],no:d.no||await takeNo(),name:d.name,phone:d.phone,designation:d.designation,seva:d.seva,from:old?.from||today(),to:old?.to||today(+design().years||1),photo:d.photo,arch,adm:d.adm};
+ const q=[await cardPut(id,d.phone,m),setApp("approved",{...d,arch:{name:arch.name,title:arch.title,on:arch.on},adm:{name:d.adm.name,on:d.adm.on,docs:d.adm.docs},no:m.no,to:m.to},"verified")];
+ if(d.show&&!d.no)q.push(["INSERT INTO items(kind,data,sort) VALUES('seva',?,?)",[JSON.stringify({name:d.name,seva:d.seva,since:String(new Date().getFullYear())}),(I.seva||[]).length]]);
  await sql(q);
 }
 function memberAct(act,v){
@@ -2912,7 +2925,7 @@ document.addEventListener("click",async e=>{const id=e.target.dataset?.dl;if(!id
 let book={key:"",n:0};
 function bookGroups(kind){
  const g=new Map;
- for(const p of rows(kind=="epaper"?"paper":"photo")){
+ for(const p of kind=="epaper"?rows("paper"):rows("photo").filter(p=>kind!="ekadashi"||/vaikunt/i.test(p.c))){
   const year=String(kind=="epaper"?p.y||"Other":(String(p.c).match(/(19|20)\d\d/)||["Other"])[0]);
   const title=(kind=="epaper"?p.n:String(p.c).replace(/\b(19|20)\d\d\b/,"").trim())||"Untitled";
   const k=year+"|"+title;if(!g.has(k))g.set(k,{k,year,title,pages:[]});g.get(k).pages.push(p);
@@ -2923,7 +2936,7 @@ function ledger(kind){
  const g=bookGroups(kind);if(!g.length)return `<p>Nothing has been added yet.</p>`;
  const cur=g.find(x=>x.k==book.key)||g[0];book.key=cur.k;book.n=Math.max(0,Math.min(book.n,cur.pages.length-1));
  const p=cur.pages[book.n],u=url(p.u);let year="";
- return `<div class="ledger"><nav class="lpage index" aria-label="Contents">${g.map(x=>{const h=x.year!=year?`<h3>${esc(year=x.year)}</h3>`:"";return h+`<button data-book="${esc(x.k)}" ${x==cur?'aria-current="true"':""}>${esc(x.title)}</button>`}).join("")}</nav>
+ return `<div class="ledger"><nav class="lpage index" aria-label="Contents">${g.map(x=>{const h=x.year!=year?`<h3>${esc(year=x.year)}</h3>`:"";const f=url(x.pages[0].u),th=f.includes("wordpress.com")?f+"?w=240":f;return h+`<button data-book="${esc(x.k)}" ${x==cur?'aria-current="true"':""}><img loading="lazy" src="${th}" alt=""><span>${esc(x.title)}</span></button>`}).join("")}</nav>
  <div class="lpage sheet"><h2>${esc(cur.title)} <small>${esc(cur.year)}</small></h2><div class="turn"><button data-turn="-1" ${book.n?"":"disabled"}>Previous</button><span>Page ${book.n+1} of ${cur.pages.length}</span><button data-turn="1" ${book.n<cur.pages.length-1?"":"disabled"}>Next</button></div><button class="leaf" data-full="${u}" aria-label="Open at full size"><img src="${u}" alt="${esc(cur.title+" "+cur.year+", page "+(book.n+1))}"></button>
 </div></div>`;
 }
@@ -2933,7 +2946,7 @@ function openLeaf(key,n){book={key,n};const y=scrollY;render();scrollTo(0,y);con
 app.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  if(b.dataset.book!=null)openLeaf(b.dataset.book,0);
  if(b.dataset.turn)openLeaf(book.key,book.n+ +b.dataset.turn)});
-addEventListener("keydown",e=>{if((page=="epaper"||page=="gallery")&&!dlg.open&&(e.key=="ArrowLeft"||e.key=="ArrowRight"))openLeaf(book.key,book.n+(e.key=="ArrowLeft"?-1:1))});
+addEventListener("keydown",e=>{if((page=="epaper"||page=="gallery"||page=="ekadashi")&&!dlg.open&&(e.key=="ArrowLeft"||e.key=="ArrowRight"))openLeaf(book.key,book.n+(e.key=="ArrowLeft"?-1:1))});
 /* ---------- DB settings, role limits, e-card design ---------- */
 let conn="", hasAdmin=null, checking=false;
 const dbForm=()=>`<form class="form" data-form="db"><h2>DB Settings</h2>${field("url","Database URL",`required value="${esc(DB.url)}"`)}${field("token","Token",'type="password" required')}<button class="btn">Save and connect</button></form>`;
@@ -2993,6 +3006,7 @@ async function drawCard(cv,m,c){
  const wrap=(str,max,px,b)=>{cvs.font=font(px,b);const out=[];let l="";String(str).split(/\s+/).forEach(w=>{const t=l?l+" "+w:w;if(cvs.measureText(t).width>max&&l){out.push(l);l=w}else l=t});out.push(l);return out.slice(0,3)};
  const iw=vert?300:W-136,rows=[];info.forEach(([k,v])=>{cvs.font=font(12,1);const kw=cvs.measureText(k+": ").width,words=wrap(k+": "+v,iw,12,0);words.forEach((t,i)=>rows.push({k:i?"":k+": ",t:i?t:t.slice(k.length+2),kw:i?0:kw}))});
  if(m.phone)rows.push({mob:"📱 "+m.phone});
+ if(m.docs?.length){const all=m.docs.map(d=>"✔ "+d).join(" · ")+" verified";wrap(all,iw,10.5,1).forEach(t=>rows.push({docs:t}))}
  const infoH=rows.length*18,bodyH=vert?16+135+10+infoH+12:Math.max(110,infoH)+32;
  const footH=c.verified||c.valid?64:0,sigH=showQR||c.sigs?142:0,H=head+bodyH+footH+sigH+46+(c.foot?20:0)+6;
  cv.width=W*K;cv.height=H*K;delete cv.dataset.qr;
@@ -3009,7 +3023,8 @@ async function drawCard(cv,m,c){
  tl.forEach((t,i)=>text(t,13,L,ty+i*15,"#fff",tw,"left",1));text(c.sub,10,L,ty+tl.length*15,"#ffffffdd",tw);
  if(showAv){const ay=c.avatarName?8:11;cover(av,W-56,ay,42,42,21);x.strokeStyle="#fff";x.lineWidth=2;box(W-56,ay,42,42,21);x.stroke();if(c.avatarName)text(c.avatarName,8,W-35,head-9,"#fff",62,"center")}
  let y=head;const rad=w=>c.shape=="Round"?w/2:c.shape=="Square"?2:12;
- const line=(r,X,Y,center)=>{if(r.mob)return text(r.mob,13,X,Y,"#1b2733",iw,center?"center":"left",1);
+ const line=(r,X,Y,center)=>{if(r.docs)return text(r.docs,10.5,X,Y,"#138808",iw,center?"center":"left",1);
+  if(r.mob)return text(r.mob,13,X,Y,"#1b2733",iw,center?"center":"left",1);
   x.font=font(12,0);const vw=x.measureText(r.t).width;let s=center?X-(r.kw+vw)/2:X;if(r.k){text(r.k,12,s,Y,c.c1,90,"left",1);s+=r.kw}text(r.t,12,s,Y,"#1b2733",(center?iw:X+iw-s))};
  if(vert){const h=c.shape=="Round"?110:135;cover(ph,115,y+16+(135-h)/2,110,h,rad(110));rows.forEach((r,i)=>line(r,170,y+175+i*18,1))}
  else{const h=c.shape=="Round"?90:110;cover(ph,16,y+16+(110-h)/2,90,h,rad(90));const top=y+16+Math.max(0,(110-infoH)/2)+13;rows.forEach((r,i)=>line(r,120,top+i*18))}
@@ -3039,7 +3054,7 @@ function cardFile(cv,fmt){
 const saveBlob=(blob,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 function bigQR(m){const d=document.createElement("div");d.className="qrbig";d.innerHTML=`<canvas width="900" height="900"></canvas><p>Scan with the other phone's camera, then tap Add to contacts.</p><button class="btn">Close</button>`;
  qrDraw(d.querySelector("canvas").getContext("2d"),vcard(m),0,0,900);d.querySelector("button").onclick=()=>d.remove();document.body.append(d)}
-const SAMPLE=()=>({name:"Member Name",designation:"Seva Member",phone:"9000000000",no:idNo(1),seva:"Annadana Seva",from:today(),to:today(+design().years||1),arch:{name:"Archakar name",on:today()},adm:{name:"Admin name",on:today()}});
+const SAMPLE=()=>({docs:["Photo","Original ID"],name:"Member Name",designation:"Seva Member",phone:"9000000000",no:idNo(1),seva:"Annadana Seva",from:today(),to:today(+design().years||1),arch:{name:"Archakar name",on:today()},adm:{name:"Admin name",on:today()}});
 function cardView(){
  const c=design(),color=(n,l)=>`<label>${l}<input type="color" name="${n}" value="${c[n]}"></label>`;
  return `<div class="docs card-view"><canvas id="preview" width="1020" height="1400"></canvas></div><form class="form" data-form="card">
@@ -3066,6 +3081,8 @@ function v7Act(act,v){
  if(act=="cardreset"&&confirm("Reset the card design?"))after(()=>sql([put("card","{}")]),"Design reset");
  if(act=="renumber"&&confirm("Give every issued card a new ID, starting at "+idNo(1)+"? Cards and contacts already downloaded will still show the old ID."))after(renumber,"Cards renumbered from "+idNo(1));
  if(act=="showcard")showCard(v);
+ if(act=="reverify")reverify(openApp.id);
+ if(act=="reverifycard")reverify(shown);
  if(act=="closecard"){result=null;render()}
  if(act=="testdb")sql([["SELECT 1"]]).then(()=>say("Database is working"),e=>say(e.message));
 }
