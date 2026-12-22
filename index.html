@@ -95,6 +95,15 @@ summary{cursor:pointer;margin-bottom:12px}
 .ledger .index button{display:flex;align-items:center;gap:8px;line-height:1.3;padding:6px}
 .ledger .index button img{width:64px;height:48px;object-fit:cover;flex:none;border:2px solid #fff;box-shadow:0 1px 4px #0005;background:#eee}
 @media(max-width:700px){.ledger .index h3{font-size:1.9rem;text-align:center}.ledger .index button{flex-direction:column;gap:3px;text-align:center}.ledger .index button img{width:100%;height:60px}}
+
+.ledger.ek .index button{display:block;text-align:center;margin-bottom:10px;padding:6px}
+.ledger.ek .index button b{display:block;font-size:2.4rem;line-height:1.2;color:#8f1422;font-family:Georgia,serif}
+.ledger.ek .index button img{width:100%;height:110px;object-fit:cover}
+.ledger .album{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;margin-top:16px}
+.ledger .album figure{margin:0;background:#fff;padding:7px 7px 9px;box-shadow:0 3px 10px #0004;color:#2a2118}
+.ledger .album button{display:block;width:100%;border:0;padding:0;background:#eee;cursor:zoom-in}.ledger .album img{width:100%;aspect-ratio:3/4;object-fit:contain;background:#1c1210}
+.ledger .album figcaption{font-size:.82rem;text-align:center;margin-top:6px;line-height:1.35}.ledger .album figcaption b{display:block;color:#8f1422}
+@media(max-width:700px){.ledger.ek .index button b{font-size:1.6rem}.ledger.ek .index button img{height:60px}.ledger .album{grid-template-columns:1fr}}
 </style></head><body>
 <header><div class="bar"><a class="brand" href="#home"><img src="" alt=""><span>Sree Vinayaka Venkateswara Swamy Temple</span></a><a id="adm" href="#admin">Admin</a><button id="menu" aria-expanded="false">Menu</button><nav></nav></div></header>
 <div class="garland"></div>
@@ -2574,7 +2583,7 @@ home:()=>`<div class="hero"><div><div><p class="kn">${esc(S.kn)}</p><h1>${esc(S.
 <section><h2>Visit the temple pages</h2><div class="grid">${["about","committee","seva","epaper"].map(k=>`<a class="tile" href="#${k}"><h3>${pages()[k]}</h3></a>`).join("")}</div></section>
 ${wpNews()}<section><h2>Watch</h2>${vids(rows("video").slice(0,3))}</section><section><h2>Festival moments</h2>${figs(rows("photo").slice(0,4))}</section>`,
 about:()=>head("About the temple")+`<section class="prose"><h2>${esc(S.aboutTitle)}</h2>${paras(S.about)}</section>${wpAbout()}`,
-ekadashi:()=>head("Vaikunta Ekadashi","ವೈಕುಂಠ ಏಕಾದಶಿ")+`<section class="prose">${paras(S.ekadashi)}</section><section>${ledger("ekadashi")}</section>`,
+ekadashi:()=>head("Vaikunta Ekadashi","ವೈಕುಂಠ ಏಕಾದಶಿ")+`<section class="prose">${paras(S.ekadashi)}</section><section>${ekBook()}</section>`,
 committee:()=>head("Temple Committee","ದೇವಸ್ಥಾನ ಸಮಿತಿ")+`<section><div class="grid">${rows("committee").map(m=>`<div class="tile"><h3>${esc(m.role)}</h3><p>${esc(m.name||"Name to be added")}</p>${m.phone?`<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`:""}</div>`).join("")}</div></section>`,
 seva:()=>head("Seva Members","ಸೇವಾ ಸದಸ್ಯರು")+`<section><div class="scroll"><table><tr><th>Name</th><th>Seva</th><th>Since</th></tr>${rows("seva").map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.seva)}</td><td>${esc(m.since)}</td></tr>`).join("")||`<tr><td colspan="3">The seva members list will be published here.</td></tr>`}</table></div></section>`,
 epaper:()=>head("Epaper Archives","ಪತ್ರಿಕಾ ವರದಿಗಳು")+`<section>${chips(uniq(rows("paper"),"y").sort().reverse())}${figs(by(rows("paper"),"y"),"papers")}</section>`,
@@ -2940,13 +2949,34 @@ function ledger(kind){
  <div class="lpage sheet"><h2>${esc(cur.title)} <small>${esc(cur.year)}</small></h2><div class="turn"><button data-turn="-1" ${book.n?"":"disabled"}>Previous</button><span>Page ${book.n+1} of ${cur.pages.length}</span><button data-turn="1" ${book.n<cur.pages.length-1?"":"disabled"}>Next</button></div><button class="leaf" data-full="${u}" aria-label="Open at full size"><img src="${u}" alt="${esc(cur.title+" "+cur.year+", page "+(book.n+1))}"></button>
 </div></div>`;
 }
+/* Vaikunta Ekadasi book: years on the left page, that year's alankaram album on the right. Photos are from the temple's WordPress blog. */
+const EK=[[2026,"20 December 2026","","2026/12/img-20261221-wa0028.jpg"],[2025,"30 December 2025","","2026/12/img20251230082139.jpg"],[2025,"10 January 2025","","2025/01/img_20250110_034312.jpg"],[2023,"23 December 2023","Vishnu Sheshavahana Alankaram","2025/01/svvt_002.jpg"],[2023,"2 January 2023","Guruvayur Sri Krishna Alankaram","2023/01/2.jpg"],[2022,"13 January 2022","Panduranga Alankaram","2023/01/img_20220112_233657.jpg"],[2020,"25 December 2020","Sudarshana Alankaram","2020/12/img20201225090148_00.jpg"],[2020,"6 January 2020","","2020/01/img-20200106-wa0017-01.jpeg"],[2020,"6 January 2020","","2020/01/1578488211585.png"],[2018,"18 December 2018","Tirupati Balaji Alankaram","2018/12/PicsArt_12-18-07.46.31.jpg"],[2017,"29 December 2017","","2018/12/BeautyPlus_20171229162443_save.jpg"],[2017,"8 January 2017","","2016/11/dsc01235.jpg"],[2015,"21 December 2015","","2015/12/img-20151228-wa00031.jpg"],[2015,"1 January 2015","","2016/11/img_20150101_010757.jpg"],[2014,"11 January 2014","","2016/11/4x6.jpg"],[2012,"24 December 2012","","2016/11/dcm_0687.jpg"],[2012,"5 January 2012","","2016/11/04012012114.jpg"],[2010,"17 December 2010","","2016/11/18122010334.jpg"],[2010,"17 December 2010","","2016/11/19.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_055123_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_062730_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_064736_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_064847_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_120453.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_173247_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_175754_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_181307_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_182216_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_183819_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_183909_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184053_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184120_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184127_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184229_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184234_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184240_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184246_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184424_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184433_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184642_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184754_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184801_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184816_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_184825_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_190951_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_192329_hdr.jpg"],[2017,"8 January 2017","","2017/01/img_20170108_192356_hdr.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-208.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-210.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-212.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-213.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-214.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-215.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-216.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-217.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-218.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-219.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-225.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-227.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-229.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-233.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-242.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-256.jpg"],[2014,"11 January 2014","","2016/01/2014-01-11-268.jpg"]].map(([y,d,a,f])=>({y:String(y),d,a,u:"https://sreevinayakavenkateshwaratemple.wordpress.com/wp-content/uploads/"+f}));
+let ekYear="";
+function ekYears(){
+ const seen=new Set,by={};
+ const add=p=>{const k=picKey(p.u);if(seen.has(k))return;seen.add(k);(by[p.y]=by[p.y]||[]).push(p)};
+ EK.forEach(add);
+ if(wpOn())(WP.ek||[]).forEach(add);
+ rows("photo").filter(p=>/vaikunt/i.test(p.c)).forEach(p=>add({y:(String(p.c).match(/(19|20)\d\d/)||["Other"])[0],d:p.c,a:"",u:p.u}));
+ return Object.keys(by).sort().reverse().map(y=>({y,pics:by[y]}));
+}
+const small=u=>u.includes("wordpress.com")?u+"?w=500":u;
+function ekBook(){
+ const g=ekYears(),i=Math.max(0,g.findIndex(x=>x.y==ekYear)),cur=g[i];ekYear=cur.y;
+ return `<div class="ledger ek"><nav class="lpage index" aria-label="Years">${g.map(x=>`<button data-ek="${esc(x.y)}" ${x==cur?'aria-current="true"':""}><b>${esc(x.y)}</b><img loading="lazy" src="${small(url(x.pics[0].u))}" alt=""></button>`).join("")}</nav>
+ <div class="lpage sheet"><h2>Vaikunta Ekadasi ${esc(cur.y)}</h2><div class="turn"><button data-ek="${esc(g[i-1]?.y||"")}" ${i?"":"disabled"}>Newer year</button><span>${cur.pics.length} photo${cur.pics.length>1?"s":""}</span><button data-ek="${esc(g[i+1]?.y||"")}" ${i<g.length-1?"":"disabled"}>Older year</button></div>
+ <div class="album">${cur.pics.map(p=>{const u=url(p.u),t=[p.a,p.d].filter(Boolean).join(", ");return `<figure><button data-full="${u}" aria-label="Enlarge ${esc(t)}"><img loading="lazy" src="${small(u)}" alt="${esc(t)}"></button><figcaption>${p.a?`<b>${esc(p.a)}</b>`:""}${esc(p.d)}</figcaption></figure>`}).join("")}</div></div></div>`;
+}
+function openYear(y){ekYear=y;const at=scrollY;render();scrollTo(0,at);const s=$(".ledger.ek .sheet");if(s){s.classList.add("flip");if(s.getBoundingClientRect().top<0)s.scrollIntoView()}}
+app.addEventListener("click",e=>{const b=e.target.closest("button[data-ek]");if(b)openYear(b.dataset.ek)});
+addEventListener("keydown",e=>{if(page!="ekadashi"||dlg.open||(e.key!="ArrowLeft"&&e.key!="ArrowRight"))return;const g=ekYears(),x=g[g.findIndex(x=>x.y==ekYear)+(e.key=="ArrowLeft"?-1:1)];if(x)openYear(x.y)});
 views.epaper=()=>head("Epaper Archives","ಪತ್ರಿಕಾ ವರದಿಗಳು")+`<section>${ledger("epaper")}</section>`;
 views.gallery=()=>head("Photo Gallery","ಚಿತ್ರ ಸಂಪುಟ")+`<section>${ledger("gallery")}</section>`;
 function openLeaf(key,n){book={key,n};const y=scrollY;render();scrollTo(0,y);const s=$(".ledger .sheet");if(s){s.classList.add("flip");if(s.getBoundingClientRect().top<0)s.scrollIntoView()}}
 app.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  if(b.dataset.book!=null)openLeaf(b.dataset.book,0);
  if(b.dataset.turn)openLeaf(book.key,book.n+ +b.dataset.turn)});
-addEventListener("keydown",e=>{if((page=="epaper"||page=="gallery"||page=="ekadashi")&&!dlg.open&&(e.key=="ArrowLeft"||e.key=="ArrowRight"))openLeaf(book.key,book.n+(e.key=="ArrowLeft"?-1:1))});
+addEventListener("keydown",e=>{if((page=="epaper"||page=="gallery")&&!dlg.open&&(e.key=="ArrowLeft"||e.key=="ArrowRight"))openLeaf(book.key,book.n+(e.key=="ArrowLeft"?-1:1))});
 /* ---------- DB settings, role limits, e-card design ---------- */
 let conn="", hasAdmin=null, checking=false;
 const dbForm=()=>`<form class="form" data-form="db"><h2>DB Settings</h2>${field("url","Database URL",`required value="${esc(DB.url)}"`)}${field("token","Token",'type="password" required')}<button class="btn">Save and connect</button></form>`;
@@ -3104,13 +3134,23 @@ const wpHost=()=>{try{return new URL(S.wp).hostname}catch{return ""}};
 const plain=h=>(new DOMParser().parseFromString(String(h||""),"text/html").body.textContent||"").replace(/\s+/g," ").trim();
 const picKey=u=>{u=String(u||"").split(/[?#]/)[0];const i=u.indexOf("/uploads/");return (i<0?u:u.slice(i)).toLowerCase()};
 function wpParse(host,posts,pages){
- const out={host,at:Date.now(),photo:[],paper:[],video:[],post:[],about:[]},seen=new Set;
+ const out={host,at:Date.now(),ek:[],photo:[],paper:[],video:[],post:[],about:[]},seen=new Set;
  for(const p of [...posts.map(p=>({...p,isPost:true})),...pages]){
   /* parsed in a detached document: blog HTML is read, never inserted into the portal */
   const doc=new DOMParser().parseFromString(String(p.content||""),"text/html"),title=plain(p.title)||"Untitled";
   let path="";try{path=decodeURIComponent(new URL(p.URL).pathname).toLowerCase()}catch{}
   const year=+((path+" "+title).match(/(19|20)\d\d(?!\d)/g)||[]).filter(y=>+y>1990).pop()||new Date(p.date).getFullYear();
   const imgs=[...doc.querySelectorAll("img")].map(i=>(i.getAttribute("data-orig-file")||i.getAttribute("src")||"").split("?")[0]).filter(u=>/^https:\/\/[^\s"']+\/uploads\/[^\s"']+$/.test(u)||/^https:\/\/[\w-]+\.files\.wordpress\.com\/[^\s"']+$/.test(u));
+  if(/vaikunta-yekadasi-photos/.test(path)){
+   const w=doc.createTreeWalker(doc.body,5);let now=null,last=null,node;
+   while((node=w.nextNode())){
+    if(node.nodeName=="IMG"){const u=(node.getAttribute("data-orig-file")||node.getAttribute("src")||"").split("?")[0];if(now&&/^https:\/\/[^\s"']+\/uploads\/[^\s"']+$/.test(u))out.ek.push(last={y:now.y,d:now.d,a:"",u});continue}
+    if(node.nodeType!=3)continue;const t=node.textContent.replace(/\s+/g," ").trim(),y=t.match(/(19|20)\d\d(?!\d)/g);
+    if(/vaikunta\s+ekadas/i.test(t)&&y){now={y:y[y.length-1],d:t.replace(/^.*?ekadas\S*\s*/i,"").replace(/^(19|20)\d\d on /,"").replace(/\.$/,"")};last=null}
+    else if(last&&/alankar/i.test(t))last.a=t.slice(0,80);
+   }
+   continue;
+  }
   const paper=/news-?-?paper/.test(path),photo=!paper&&(p.isPost||/photo|gallery|ekadas/.test(path));
   if(paper||photo)imgs.forEach(u=>{const k=(paper?"paper ":"photo ")+picKey(u);if(seen.has(k))return;seen.add(k);
    const album=/(19|20)\d\d/.test(title)?title:title+" "+year;out[paper?"paper":"photo"].push(paper?{y:year,d:title,n:"Newspaper clipping",c:album,u}:{c:album,u})});
